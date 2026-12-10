@@ -22,6 +22,7 @@ const themeColors = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4ecdc4', '#a78bfa', '#ff
 const themeBgs = ['#2d1f1f', '#1f1e10', '#1a2e1f', '#1a2a2d', '#2a1f3d', '#2d2010']
 
 type Category = { id: string, name: string, color: string, bg: string }
+type Subcategory = { id: string, name: string, category_id: string }
 
 export default function Multijoueur() {
   const router = useRouter()
@@ -33,7 +34,9 @@ export default function Multijoueur() {
   const [maxPlayersAllowed, setMaxPlayersAllowed] = useState(MP_DEFAULT_MAX_PLAYERS)
 
   const [themes, setThemes] = useState<Category[]>([])
+  const [subcategories, setSubcategories] = useState<Subcategory[]>([])
   const [themesSelec, setThemesSelec] = useState<string[]>([])
+  const [subcatsSelec, setSubcatsSelec] = useState<string[]>([])
   const [diffSelec, setDiffSelec] = useState<string[]>([])
   const [nb, setNb] = useState(MP_DEFAULT_QUESTIONS_COUNT)
   const [timer, setTimer] = useState(MP_DEFAULT_TIMER)
@@ -71,12 +74,25 @@ export default function Multijoueur() {
           bg: themeBgs[i % themeBgs.length],
         })))
       }
+
+      const { data: subsData } = await supabase
+        .from('subcategories')
+        .select('id, name, category_id')
+        .eq('active', true)
+        .order('name')
+      if (subsData) setSubcategories(subsData)
     }
     load()
   }, [])
 
   const toggleTheme = (id: string) => {
     setThemesSelec(prev => prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id])
+    // Reset les sous-catégories de cette catégorie si on la décoche (même logique qu'en solo)
+    const subsOfTheme = subcategories.filter(s => s.category_id === id).map(s => s.id)
+    setSubcatsSelec(prev => prev.filter(s => !subsOfTheme.includes(s)))
+  }
+  const toggleSubcat = (id: string) => {
+    setSubcatsSelec(prev => prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id])
   }
   const toggleDiff = (id: string) => {
     setDiffSelec(prev => prev.includes(id) ? prev.filter(d => d !== id) : [...prev, id])
@@ -99,7 +115,7 @@ export default function Multijoueur() {
       const config = {
         category_ids: categoryIds,
         difficulty,
-        subcategory_ids: [],
+        subcategory_ids: subcatsSelec,
         questions_count: nb,
         timer_duration: timer,
       }
@@ -206,6 +222,11 @@ export default function Multijoueur() {
       setLoading(false)
     }
   }
+
+  // Sous-catégories visibles = celles dont la catégorie parente est sélectionnée (une seule sélectionnée), même règle qu'en solo
+  const subcatsVisibles = themesSelec.length === 1
+    ? subcategories.filter(s => s.category_id === themesSelec[0])
+    : []
 
   return (
     <main className="min-h-screen bg-[#0f0e17]" style={{ padding: '32px 24px 80px' }}>
@@ -314,6 +335,37 @@ export default function Multijoueur() {
                 <p className="text-[#827f97] text-sm mt-2">Aucune sélection = tous les thèmes inclus</p>
               )}
             </div>
+
+            {/* Sous-catégories — apparaît seulement si un seul thème sélectionné et qu'il a des sous-cats */}
+            {subcatsVisibles.length > 0 && (
+              <div>
+                <p className="font-fredoka text-[#c9c4e0] text-xl mb-2">
+                  Sous-catégories
+                  <span className="text-[#827f97] text-sm font-sans ml-2">
+                    (optionnel — aucune sélection = toutes incluses)
+                  </span>
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  {subcatsVisibles.map(s => (
+                    <button
+                      key={s.id}
+                      onClick={() => toggleSubcat(s.id)}
+                      className="font-fredoka text-sm rounded-xl px-4 py-3 transition hover:opacity-80"
+                      style={{
+                        background: subcatsSelec.includes(s.id) ? '#1a2a2d' : '#1a1828',
+                        border: `2px solid ${subcatsSelec.includes(s.id) ? '#4ecdc4' : '#2a2830'}`,
+                        color: subcatsSelec.includes(s.id) ? '#4ecdc4' : '#9b96b8',
+                      }}
+                    >
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+                {subcatsSelec.length === 0 && (
+                  <p className="text-[#827f97] text-sm mt-2">Aucune sélection = toutes les sous-catégories incluses</p>
+                )}
+              </div>
+            )}
 
             {/* Difficulté */}
             <div>

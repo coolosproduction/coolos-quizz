@@ -30,6 +30,7 @@ type Game = {
   config: {
     category_ids?: string[]
     difficulty?: string[]
+    subcategory_ids?: string[]
     questions_count?: number
     timer_duration?: number
   }
@@ -78,6 +79,7 @@ export default function SalleAttente() {
   const [game, setGame] = useState<Game | null>(null)
   const [players, setPlayers] = useState<Player[]>([])
   const [categoryNames, setCategoryNames] = useState<Record<string, string>>({})
+  const [subcategoryNames, setSubcategoryNames] = useState<Record<string, string>>({})
   const [launching, setLaunching] = useState(false)
   const [copied, setCopied] = useState(false)
   const [shared, setShared] = useState(false)
@@ -183,6 +185,18 @@ export default function SalleAttente() {
             const map: Record<string, string> = {}
             cats.forEach((c: { id: string; name: string }) => { map[c.id] = c.name })
             setCategoryNames(map)
+          }
+        }
+
+        if (gameData.config?.subcategory_ids?.length) {
+          const { data: subs } = await supabase
+            .from('subcategories')
+            .select('id, name')
+            .in('id', gameData.config.subcategory_ids)
+          if (subs) {
+            const map: Record<string, string> = {}
+            subs.forEach((s: { id: string; name: string }) => { map[s.id] = s.name })
+            setSubcategoryNames(map)
           }
         }
 
@@ -338,6 +352,7 @@ export default function SalleAttente() {
 
     const categoryIds = game.config?.category_ids || []
     const difficulty = game.config?.difficulty || ['facile', 'moyen', 'difficile', 'hardcore']
+    const subcategoryIds = game.config?.subcategory_ids || []
     const nb = game.config?.questions_count || 20
 
     let query = supabase
@@ -347,6 +362,7 @@ export default function SalleAttente() {
 
     if (categoryIds.length > 0) query = query.in('category_id', categoryIds)
     if (difficulty.length > 0) query = query.in('difficulty', difficulty)
+    if (subcategoryIds.length > 0) query = query.in('subcategory_id', subcategoryIds)
 
     const { data: questionsData } = await query
 
@@ -418,6 +434,9 @@ export default function SalleAttente() {
   const diffLabel = (game.config?.difficulty?.length || 4) >= 4
     ? 'Toutes difficultés'
     : (game.config!.difficulty as string[]).map(d => difficulteLabels[d] || d).join(' + ')
+  const subcatsLabel = (game.config?.subcategory_ids?.length || 0) > 0
+    ? (game.config!.subcategory_ids as string[]).map(id => subcategoryNames[id] || '…').join(', ')
+    : null
 
   return (
     <main className="min-h-screen bg-[#0f0e17]" style={{ padding: '32px 24px 80px' }}>
@@ -459,6 +478,9 @@ export default function SalleAttente() {
         {/* Config */}
         <div className="bg-[#1e1c2e] border border-[#2a2830] rounded-2xl p-5 flex flex-wrap gap-3">
           <span className="bg-[#2a2830] rounded-full px-4 py-2 font-fredoka text-sm text-[#ffd93d]">{themesLabel}</span>
+          {subcatsLabel && (
+            <span className="bg-[#2a2830] rounded-full px-4 py-2 font-fredoka text-sm text-[#4ecdc4]">{subcatsLabel}</span>
+          )}
           <span className="bg-[#2a2830] rounded-full px-4 py-2 font-fredoka text-sm text-[#ffd93d]">{diffLabel}</span>
           <span className="bg-[#2a2830] rounded-full px-4 py-2 font-fredoka text-sm text-[#4ecdc4]">{nb} questions</span>
           <span className="bg-[#2a2830] rounded-full px-4 py-2 font-fredoka text-sm text-[#ff9f43]">{timerDuration}s / question</span>
